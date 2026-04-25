@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ReviewAI — לוח בקרה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: { 'brand': '#25D366', 'brand-dark': '#1a9e4a' },
+      fontFamily: { sans: ['Heebo', 'sans-serif'] }
+    }
+  }
+}
+</script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Heebo', sans-serif; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #e4e4e7; border-radius: 99px; }
+  input, textarea, select { font-family: 'Heebo', sans-serif !important; }
+  .fade-in { animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  @keyframes ping { 0%,100%{transform:scale(1);opacity:1} 75%{transform:scale(2);opacity:0} }
+  .animate-ping { animation: ping 1s cubic-bezier(0,0,.2,1) infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .animate-spin { animation: spin 1s linear infinite; }
+</style>
+</head>
+<body class="bg-zinc-50 font-sans">
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+/* simple SVG chart */
+function SimpleLineChart({ data }) {
+  const W = 700, H = 220, padL = 30, padR = 10, padT = 10, padB = 30;
+  const w = W - padL - padR, h = H - padT - padB;
+  const maxV = Math.max(...data.map(d => d.total)) + 1;
+  const xStep = w / (data.length - 1);
+  const yScale = v => h - (v / maxV) * h;
+  const pts = (key) => data.map((d,i) => `${padL + i*xStep},${padT + yScale(d[key])}`).join(' ');
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{width:'100%',height:'100%'}}>
+      {[...Array(5)].map((_,i) => <line key={i} x1={padL} x2={W-padR} y1={padT + h*i/4} y2={padT + h*i/4} stroke="#f4f4f5" strokeWidth="1" strokeDasharray="4 4" />)}
+      <polyline fill="none" stroke="#d4d4d8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={pts('total')} />
+      <polyline fill="none" stroke="#25D366" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={pts('satisfied')} />
+      {data.map((d,i) => <circle key={i} cx={padL+i*xStep} cy={padT+yScale(d.satisfied)} r="4" fill="#25D366" />)}
+      {data.map((d,i) => <text key={i} x={padL+i*xStep} y={H-8} textAnchor="middle" fontSize="11" fill="#a1a1aa" fontFamily="Heebo,sans-serif" fontWeight="bold">{d.date}</text>)}
+    </svg>
+  );
+}
+
+/* ── cn utility ── */
+const cn = (...cls) => cls.filter(Boolean).join(' ');
+
+/* ── Icons (inline SVG) ── */
+const I = ({ d, s=20, sw=2, fill='none', col='currentColor' }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill={fill} stroke={col} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
+    {[].concat(d).map((p,i) => p.startsWith('<') ? null : <path key={i} d={p} />)}
+  </svg>
+);
+const Home = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
+const Users = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+const Settings2 = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>;
+const LogOut = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>;
+const Star = ({s=20,fill=false}) => <svg width={s} height={s} viewBox="0 0 24 24" fill={fill?'#25D366':'none'} stroke="#25D366" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
+const Send = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>;
+const CheckCircle2 = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>;
+const AlertTriangle = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>;
+const Clock = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+const Phone = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.73a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 3h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 10.09a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>;
+const Check = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>;
+const ChevronLeft = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>;
+const PenTool = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>;
+const Link2 = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>;
+const CreditCard = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>;
+const XCircle = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>;
+const Search = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>;
+const UserPlus = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>;
+const MoreHorizontal = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>;
+const X = ({s=16}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
+const Save = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>;
+const User = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
+const MessageCircle = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>;
+const LinkIcon = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>;
+const AlertCircle = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>;
+
+/* ── Data ── */
+const DATE_RANGES = [
+  { id: 'week', label: 'השבוע' },
+  { id: '14days', label: '14 ימים אחרונים' },
+  { id: 'month', label: 'החודש' },
+  { id: '3months', label: '3 חודשים' },
+  { id: 'all_time', label: 'מאז שהצטרפתי' },
+];
+const ACTION_ITEMS = [
+  { id: 1, type: 'unhappy', name: 'אבי מזרחי', text: 'היה עיכוב משמעותי בהגעה, צריך לשפר זמנים.' },
+  { id: 2, type: 'no_answer', name: 'שירה צור', text: 'לא ענתה 3 ימים להודעת הבדיקה.' },
+];
+const CHART_DATA = [
+  { date: '10/5', total: 4, satisfied: 3 },
+  { date: '11/5', total: 6, satisfied: 5 },
+  { date: '12/5', total: 5, satisfied: 4 },
+  { date: '13/5', total: 8, satisfied: 8 },
+  { date: '14/5', total: 7, satisfied: 6 },
+  { date: '15/5', total: 9, satisfied: 7 },
+  { date: '16/5', total: 3, satisfied: 2 },
+];
+const RECENT_JOBS = [
+  { id: 1, date: '16 במאי', name: 'יוסי כהן', service: 'איתור נזילה', status: 'published' },
+  { id: 2, date: '16 במאי', name: 'מיכל אהרוני', service: 'החלפת ברז', status: 'chatting' },
+  { id: 3, date: '15 במאי', name: 'אבי מזרחי', service: 'פתיחת סתימה', status: 'unhappy' },
+  { id: 4, date: '14 במאי', name: 'דני נבון', service: 'התקנת ניאגרה', status: 'pending' },
+  { id: 5, date: '12 במאי', name: 'יעל כץ', service: 'תיקון דוד', status: 'no_response' },
+  { id: 6, date: '11 במאי', name: 'משה דיין', service: 'החלפת צנרת', status: 'published' },
+  { id: 7, date: '10 במאי', name: 'רונית ששון', service: 'תיקון נזילה באסלה', status: 'published' },
+];
+const STATUS_MAP = {
+  published: { label: 'ביקורת פורסמה', cls: 'bg-green-100 text-green-700', dot: '🟢' },
+  chatting: { label: 'מתכתב עם ה-AI', cls: 'bg-yellow-100 text-yellow-700', dot: '🟡' },
+  unhappy: { label: 'לקוח לא מרוצה', cls: 'bg-red-100 text-red-700', dot: '🔴' },
+  pending: { label: 'ממתין לתגובה', cls: 'bg-zinc-100 text-zinc-600', dot: '⚪' },
+  no_response: { label: 'לא ענה / נסגר', cls: 'bg-zinc-800 text-zinc-300', dot: '⚫' },
+};
+const INITIAL_CUSTOMERS = [
+  { id:1, name:'יוסי כהן', phone:'054-1234567', lastService:'איתור נזילה', date:'16/05/2024', status:'published' },
+  { id:2, name:'מיכל אהרוני', phone:'052-7654321', lastService:'החלפת ברז', date:'16/05/2024', status:'chatting' },
+  { id:3, name:'אבי מזרחי', phone:'050-9876543', lastService:'פתיחת סתימה', date:'15/05/2024', status:'unhappy' },
+  { id:4, name:'דני נבון', phone:'053-3334445', lastService:'התקנת ניאגרה', date:'14/05/2024', status:'pending' },
+  { id:5, name:'יעל כץ', phone:'054-5556667', lastService:'תיקון דוד', date:'12/05/2024', status:'no_response' },
+];
+
+/* ══════════════════════════════════
+   DASHBOARD VIEW
+══════════════════════════════════ */
+function DashboardView({ setTab, setFilter }) {
+  const [dateRange, setDateRange] = useState('week');
+  const [resolvedItems, setResolvedItems] = useState([]);
+  const visibleActions = ACTION_ITEMS.filter(a => !resolvedItems.includes(a.id));
+
+  return (
+    <div className="p-8 max-w-[1200px] mx-auto w-full pt-16 fade-in">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-12">
+        <div>
+          <h1 className="text-3xl font-black text-zinc-900 tracking-tight flex items-center gap-2">{(() => { const h = new Date().getHours(); const name = localStorage.getItem('rai_email')?.split('@')[0] || 'דניאל'; const greeting = h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : h < 21 ? 'ערב טוב' : 'לילה טוב'; return `${greeting}, ${name}`; })()} <span>👋</span></h1>
+          <p className="text-zinc-500 font-medium text-lg mt-1">שירותי אינסטלציה דניאל ובניו</p>
+        </div>
+        <div className="flex items-center gap-1 bg-white p-1.5 rounded-2xl border border-zinc-200 shadow-sm overflow-x-auto max-w-full">
+          {DATE_RANGES.map(r => (
+            <button key={r.id} onClick={() => setDateRange(r.id)}
+              className={cn('px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all duration-200',
+                dateRange === r.id ? 'bg-zinc-900 text-white shadow' : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50'
+              )}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        {[
+          { icon: <Send s={20}/>, bg:'bg-blue-50', col:'text-blue-500', label:'בקשות שנשלחו', val:'42' },
+          { icon: <CheckCircle2 s={20}/>, bg:'bg-green-50', col:'text-green-500', label:'שיעור שביעות רצון', val:'83%', sub:'10 מתוך 12 שענו' },
+          { icon: null, emoji:'⚠️', label:'לא מרוצים', val:'2', clickTab:'customers', clickFilter:'unhappy' },
+          { icon: null, emoji:'⏳', label:'ממתין לתשובה', val:'8', clickTab:'customers', clickFilter:'chatting' },
+        ].map((k, i) => (
+          <div key={i}
+            onClick={() => k.clickTab && (setTab(k.clickTab), setFilter(k.clickFilter))}
+            className={cn('bg-white p-6 rounded-[24px] border border-zinc-200 shadow-sm hover:shadow-md transition-all', k.clickTab && 'cursor-pointer hover:-translate-y-1')}>
+            <div className="flex items-center gap-3 mb-4 text-zinc-500">
+              {k.icon ? (
+                <div className={cn('w-10 h-10 rounded-2xl flex items-center justify-center', k.bg, k.col)}>{k.icon}</div>
+              ) : (
+                <div className="w-10 h-10 rounded-2xl bg-zinc-50 flex items-center justify-center text-xl shadow-inner border border-zinc-100">{k.emoji}</div>
+              )}
+              <span className="font-bold text-sm">{k.label}</span>
+            </div>
+            <div className="text-4xl font-black text-zinc-900">{k.val}</div>
+            {k.sub && <div className="text-xs font-bold text-zinc-400 mt-1">{k.sub}</div>}
+          </div>
+        ))}
+      </div>
+
+      {/* Total badge */}
+      <div className="text-center mb-16 mt-8">
+        <span className="inline-flex items-center justify-center px-6 py-3 rounded-full text-[15px] font-bold border border-[#25D366]/20 bg-[#25D366]/10 text-[#25D366]">
+          מאז שהצטרפת אלינו: <strong className="mx-1 text-[#1b9a4a]">348 בקשות לביקורת</strong> נשלחו ללקוחות שלך 🎉
+        </span>
+      </div>
+
+      {/* Action Items */}
+      <div className="mb-16">
+        <h2 className="text-xl font-black text-zinc-900 mb-6 flex items-center gap-3">
+          <span>מה דחוף?</span>
+          {visibleActions.length > 0 && (
+            <span className="flex h-3 w-3 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 border-2 border-red-500"></span>
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+            </span>
+          )}
+        </h2>
+        {visibleActions.length === 0 ? (
+          <div className="bg-white border border-zinc-200 rounded-[32px] p-12 text-center shadow-sm">
+            <div className="text-4xl mb-4">✅</div>
+            <h3 className="text-xl font-bold text-zinc-900 mb-2">הכל תחת שליטה</h3>
+            <p className="text-zinc-500 font-medium">אין פעולות שדורשות התייחסות ממתינות כרגע.</p>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {visibleActions.map(item => (
+              <div key={item.id} className={cn('p-6 rounded-[24px] border shadow-sm flex flex-col justify-between gap-4 transition-all hover:-translate-y-1 hover:shadow-md',
+                item.type === 'unhappy' ? 'bg-red-50/50 border-red-100' : 'bg-orange-50/50 border-orange-200'
+              )}>
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="font-black text-lg text-zinc-900">{item.name}</div>
+                    <span className={cn('px-2 py-0.5 rounded-full text-[10px] font-bold',
+                      item.type === 'unhappy' ? 'bg-red-100 text-red-600' : 'bg-orange-100 text-orange-700'
+                    )}>
+                      {item.type === 'unhappy' ? 'לא מרוצה' : 'ממתין לתשובה'}
+                    </span>
+                  </div>
+                  <p className="text-zinc-600 text-[14px] font-medium leading-relaxed bg-white/50 p-3 rounded-xl">"{item.text}"</p>
+                </div>
+                <div className="flex items-center gap-3 mt-2">
+                  <button className="flex-1 bg-white border border-zinc-200 font-bold py-2.5 rounded-xl text-[13px] flex items-center justify-center gap-2 hover:bg-zinc-50 transition-colors shadow-sm text-zinc-700">
+                    <Phone s={14}/> התקשר עכשיו
+                  </button>
+                  <button onClick={() => setResolvedItems(p => [...p, item.id])} className="flex-1 bg-zinc-900 text-white font-bold py-2.5 rounded-xl text-[13px] flex items-center justify-center gap-2 hover:bg-zinc-800 transition-colors shadow-sm">
+                    <Check s={14}/> סמן כטופל
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Chart */}
+      <div className="bg-white rounded-[32px] border border-zinc-200 p-8 shadow-sm mb-16">
+        <h2 className="text-xl font-black text-zinc-900 mb-8">גרף ביצועים</h2>
+        <div className="flex items-center gap-10 mb-10 bg-zinc-50 p-6 rounded-3xl overflow-x-auto">
+          <div><div className="text-zinc-500 text-[11px] font-bold uppercase tracking-wider mb-1">סה"כ בקשות</div><div className="text-2xl font-black text-zinc-900">42</div></div>
+          <div className="w-px h-10 bg-zinc-200 shrink-0" />
+          <div><div className="text-zinc-500 text-[11px] font-bold uppercase tracking-wider mb-1">מתוכם מרוצים</div><div className="text-2xl font-black text-[#25D366]">35</div></div>
+          <div className="w-px h-10 bg-zinc-200 shrink-0" />
+          <div><div className="text-zinc-500 text-[11px] font-bold uppercase tracking-wider mb-1">שביעות רצון</div><div className="text-2xl font-black text-zinc-900">83.3%</div></div>
+        </div>
+        <div className="h-[280px] w-full">
+          <SimpleLineChart data={CHART_DATA} />
+        </div>
+      </div>
+
+      {/* Recent Jobs */}
+      <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm mb-16 overflow-hidden">
+        <div className="p-8 border-b border-zinc-100 flex items-center justify-between">
+          <h2 className="text-xl font-black text-zinc-900">עבודות אחרונות</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-right">
+            <thead className="bg-zinc-50 border-b border-zinc-100 text-zinc-400 font-bold text-xs uppercase tracking-wider">
+              <tr>
+                <th className="py-4 px-8 whitespace-nowrap">תאריך</th>
+                <th className="py-4 px-8 whitespace-nowrap">שם לקוח</th>
+                <th className="py-4 px-8 whitespace-nowrap">סוג שירות</th>
+                <th className="py-4 px-8 whitespace-nowrap">סטטוס</th>
+                <th className="py-4 px-8 whitespace-nowrap"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {RECENT_JOBS.map(job => (
+                <tr key={job.id} className="hover:bg-zinc-50/50 transition-colors">
+                  <td className="py-4 px-8 font-medium text-zinc-500 text-sm whitespace-nowrap">{job.date}</td>
+                  <td className="py-4 px-8 font-bold text-zinc-900 whitespace-nowrap">{job.name}</td>
+                  <td className="py-4 px-8 text-zinc-600 text-sm font-medium whitespace-nowrap">{job.service}</td>
+                  <td className="py-4 px-8 whitespace-nowrap">
+                    <span className={cn('inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold', STATUS_MAP[job.status].cls)}>
+                      {STATUS_MAP[job.status].dot} {STATUS_MAP[job.status].label}
+                    </span>
+                  </td>
+                  <td className="py-4 px-8 text-left whitespace-nowrap">
+                    <button className="text-[13px] font-bold text-zinc-400 hover:text-zinc-900 flex items-center justify-end gap-1 transition-colors mr-auto">
+                      פרטים <ChevronLeft s={14}/>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="p-4 bg-zinc-50 border-t border-zinc-100 text-center">
+          <button onClick={() => { setTab('customers'); setFilter('all'); }} className="text-sm font-bold text-zinc-500 hover:text-zinc-900 transition-colors py-2 flex items-center justify-center gap-2 mx-auto">
+            צפה בכל הלקוחות <ChevronLeft s={16}/>
+          </button>
+        </div>
+      </div>
+
+      {/* Quick Links */}
+      <div className="grid md:grid-cols-3 gap-6 mb-16">
+        {[
+          { icon: <PenTool s={24}/>, bg:'bg-blue-50', col:'text-blue-600', title:'ערוך סגנון הודעות', sub:'הגדרת טון ה-AI', tab:'settings' },
+          { icon: <Link2 s={24}/>, bg:'bg-green-50', col:'text-green-600', title:'רשימת לינקים', sub:'וידוא תקינות', tab:'settings' },
+          { icon: <CreditCard s={24}/>, bg:'bg-zinc-100', col:'text-zinc-600', title:'חשבונית וחיוב', sub:'ניהול תשלומים', tab:null },
+        ].map((q, i) => (
+          <button key={i} onClick={() => q.tab && setTab(q.tab)} className="bg-white p-6 rounded-3xl flex items-center justify-between border border-zinc-200 hover:border-zinc-300 hover:shadow-md transition-all group text-right">
+            <div className="flex items-center gap-5">
+              <div className={cn('w-14 h-14 rounded-2xl flex items-center justify-center shrink-0', q.bg, q.col)}>{q.icon}</div>
+              <div>
+                <div className="font-bold text-zinc-900 text-lg tracking-tight">{q.title}</div>
+                <div className="text-xs text-zinc-500 font-medium mt-0.5">{q.sub}</div>
+              </div>
+            </div>
+            <ChevronLeft s={24} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════
+   CUSTOMERS VIEW
+══════════════════════════════════ */
+function CustomersView({ filter, setFilter }) {
+  const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
+  const [search, setSearch] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newService, setNewService] = useState('');
+
+  const filtered = customers.filter(c => {
+    const matchFilter = filter === 'all' ? true : c.status === filter;
+    const norm = search.replace(/\D/g, '');
+    const normPhone = c.phone.replace(/\D/g, '');
+    return matchFilter && (c.name.includes(search) || (norm && normPhone.includes(norm)) || c.lastService.includes(search));
+  });
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    if (!newName || !newPhone) return;
+    setCustomers([{ id: Date.now(), name:newName, phone:newPhone, lastService:newService||'כללי', date:new Date().toLocaleDateString('he-IL'), status:'pending' }, ...customers]);
+    setIsModalOpen(false); setNewName(''); setNewPhone(''); setNewService('');
+  };
+
+  const FILTERS = [
+    { id:'all', label:'כל הלקוחות', cls:'bg-zinc-900 text-white', inact:'bg-zinc-100 text-zinc-600 hover:bg-zinc-200' },
+    { id:'published', label:'לקוחות מרוצים', cls:'bg-green-100 text-green-700', inact:'bg-zinc-100 text-zinc-600 hover:bg-zinc-200' },
+    { id:'unhappy', label:'לקוחות לא מרוצים', cls:'bg-red-100 text-red-700', inact:'bg-zinc-100 text-zinc-600 hover:bg-zinc-200' },
+    { id:'chatting', label:'מתכתב עם ה-AI', cls:'bg-yellow-100 text-yellow-700', inact:'bg-zinc-100 text-zinc-600 hover:bg-zinc-200' },
+    { id:'pending', label:'ממתין לתגובה', cls:'bg-orange-100 text-orange-700', inact:'bg-zinc-100 text-zinc-600 hover:bg-zinc-200' },
+    { id:'no_response', label:'ללא מענה', cls:'bg-zinc-800 text-zinc-300', inact:'bg-zinc-100 text-zinc-600 hover:bg-zinc-200' },
+  ];
+
+  return (
+    <div className="flex-1 flex flex-col pt-8 space-y-6 max-w-6xl mx-auto w-full px-8 pb-16 fade-in">
+      <div className="flex items-center justify-between mb-2">
+        <div>
+          <h1 className="text-3xl font-black text-zinc-900 tracking-tight">לקוחות השירות</h1>
+          <p className="text-zinc-500 font-medium mt-1">ניהול מאגר הלקוחות והבקשות שנשלחו אליהם.</p>
+        </div>
+        <button onClick={() => setIsModalOpen(true)} className="bg-zinc-900 text-white px-6 py-3 rounded-2xl font-bold flex items-center gap-2 hover:bg-zinc-800 transition-colors shadow-lg shadow-zinc-900/10">
+          <UserPlus s={18}/> לקוח חדש
+        </button>
+      </div>
+
+      <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm overflow-hidden flex flex-col">
+        <div className="p-6 border-b border-zinc-100 flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            <div className="flex-1 flex items-center gap-3 bg-zinc-50 px-4 py-2.5 rounded-2xl border border-zinc-200 focus-within:border-[#25D366] transition-all">
+              <Search s={18}/><input type="text" placeholder="חיפוש לפי שם, טלפון או עבודה..." value={search} onChange={e => setSearch(e.target.value)} className="bg-transparent border-none outline-none w-full text-sm font-medium text-zinc-900 placeholder:text-zinc-400" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {FILTERS.map(f => (
+              <button key={f.id} onClick={() => setFilter(f.id)} className={cn('px-4 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap', filter===f.id ? f.cls : f.inact)}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-right">
+            <thead className="bg-zinc-50 border-b border-zinc-100 text-zinc-400 font-bold text-xs uppercase tracking-wider">
+              <tr>
+                <th className="py-4 px-6 whitespace-nowrap">שם לקוח</th>
+                <th className="py-4 px-6 whitespace-nowrap">טלפון</th>
+                <th className="py-4 px-6 whitespace-nowrap">שירות אחרון</th>
+                <th className="py-4 px-6 whitespace-nowrap">תאריך</th>
+                <th className="py-4 px-6 whitespace-nowrap">סטטוס</th>
+                <th className="py-4 px-6 whitespace-nowrap"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {filtered.length > 0 ? filtered.map(c => (
+                <tr key={c.id} className="hover:bg-zinc-50/50 transition-colors">
+                  <td className="py-4 px-6 font-bold text-zinc-900">{c.name}</td>
+                  <td className="py-4 px-6 text-zinc-600 text-sm font-medium" dir="ltr">{c.phone}</td>
+                  <td className="py-4 px-6 text-zinc-600 text-sm font-medium">{c.lastService}</td>
+                  <td className="py-4 px-6 text-zinc-500 text-sm font-medium">{c.date}</td>
+                  <td className="py-4 px-6">
+                    <span className={cn('inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold', STATUS_MAP[c.status].cls)}>
+                      {STATUS_MAP[c.status].dot} {STATUS_MAP[c.status].label}
+                    </span>
+                  </td>
+                  <td className="py-4 px-6 text-left">
+                    <button className="text-zinc-400 hover:text-zinc-900 p-2 rounded-xl hover:bg-zinc-100 transition-colors"><MoreHorizontal s={18}/></button>
+                  </td>
+                </tr>
+              )) : (
+                <tr><td colSpan="6" className="py-12 text-center text-zinc-500 font-medium">לא נמצאו לקוחות התואמים לחיפוש</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-zinc-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-[32px] w-full max-w-md p-8 shadow-2xl relative">
+            <button onClick={() => setIsModalOpen(false)} className="absolute top-6 left-6 w-8 h-8 flex items-center justify-center rounded-full bg-zinc-100 text-zinc-500 hover:bg-zinc-200 transition-colors">
+              <X s={14}/>
+            </button>
+            <h2 className="text-2xl font-black text-zinc-900 mb-6">לקוח חדש</h2>
+            <form onSubmit={handleAdd} className="space-y-4">
+              {[['שם מלא','text',newName,v=>setNewName(v),'משה כהן',true,false],['מספר טלפון','tel',newPhone,v=>setNewPhone(v),'05X-XXXXXXX',true,true],['סוג שירות (אופציונלי)','text',newService,v=>setNewService(v),'החלפת צילינדר',false,false]].map(([label,type,val,set,ph,req,ltr]) => (
+                <div key={label}>
+                  <label className="block text-sm font-bold text-zinc-700 mb-1.5">{label}</label>
+                  <input type={type} required={req} value={val} onChange={e => set(e.target.value)} placeholder={ph} dir={ltr?'ltr':'rtl'} className="w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 text-sm font-medium outline-none focus:border-[#25D366] focus:ring-1 focus:ring-[#25D366] transition-all" />
+                </div>
+              ))}
+              <button type="submit" className="w-full bg-[#25D366] text-black font-black py-4 rounded-2xl mt-2 hover:brightness-105 transition-all text-lg shadow-lg shadow-[#25D366]/20">
+                הוסף ושגר הודעה ללקוח
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════
+   SETTINGS VIEW
+══════════════════════════════════ */
+function SettingsView() {
+  const [isSaving, setIsSaving] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+  const [settings, setSettings] = useState({
+    businessName: 'אינסטלציה דניאל ובניו',
+    businessPhone: '054-1234567',
+    aiTone: 'friendly',
+    googleLink: 'https://g.page/r/CdfQwe/review',
+    tripadvisorLink: '',
+    woltLink: ''
+  });
+
+  const handleSave = (e) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setTimeout(() => { setIsSaving(false); setShowToast(true); setTimeout(() => setShowToast(false), 3000); }, 1000);
+  };
+
+  const TONES = [
+    { id:'friendly', emoji:'😊', title:'ידידותי', sub:'חם ואישי, כמו שכן טוב' },
+    { id:'professional', emoji:'💼', title:'מקצועי', sub:'רשמי ועסקי, ישיר ולענין' },
+    { id:'brief', emoji:'⚡', title:'תמציתי', sub:'קצר ולעניין, חוסך בזמן' },
+  ];
+
+  return (
+    <div className="flex-1 flex flex-col pt-8 space-y-8 max-w-4xl mx-auto w-full px-8 pb-20 relative fade-in">
+      {showToast && (
+        <div className="fixed top-8 left-1/2 -translate-x-1/2 z-50 bg-zinc-900 text-white px-6 py-3 rounded-2xl font-bold shadow-xl flex items-center gap-3">
+          <CheckCircle2 s={18}/> השינויים נשמרו בהצלחה
+        </div>
+      )}
+      <div className="flex items-center justify-between mb-2">
+        <div>
+          <h1 className="text-3xl font-black text-zinc-900 tracking-tight">הגדרות מערכת</h1>
+          <p className="text-zinc-500 font-medium mt-1">עדכון פרטי העסק והגדרות ה-AI.</p>
+        </div>
+        <button onClick={handleSave} disabled={isSaving} className="bg-[#25D366] text-black px-8 py-3 rounded-2xl font-black flex items-center gap-2 hover:brightness-105 transition-all shadow-lg shadow-[#25D366]/20 disabled:opacity-70">
+          {isSaving ? <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin"></div> : <Save s={18}/>}
+          שמור שינויים
+        </button>
+      </div>
+
+      {/* Business Profile */}
+      <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm overflow-hidden">
+        <div className="px-8 py-6 border-b border-zinc-100 flex items-center gap-3">
+          <User s={22}/><h2 className="text-xl font-bold text-zinc-900">פרופיל העסק</h2>
+        </div>
+        <div className="p-8 grid md:grid-cols-2 gap-6">
+          {[
+            { label:'שם העסק הגלוי ללקוחות', key:'businessName', hint:'השם בו ה-AI יציג את עצמו.', ltr:false },
+            { label:'טלפון ליצירת קשר', key:'businessPhone', hint:'מספר להעברה בעת בעיה.', ltr:true },
+          ].map(f => (
+            <div key={f.key}>
+              <label className="block text-sm font-bold text-zinc-700 mb-2">{f.label}</label>
+              <input type="text" value={settings[f.key]} dir={f.ltr?'ltr':'rtl'} onChange={e => setSettings({...settings, [f.key]:e.target.value})} className="w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 font-medium outline-none focus:border-[#25D366] focus:ring-1 focus:ring-[#25D366] transition-all text-right" />
+              <p className="text-xs text-zinc-500 mt-2">{f.hint}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* AI Tone */}
+      <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm overflow-hidden">
+        <div className="px-8 py-6 border-b border-zinc-100 flex items-center gap-3">
+          <MessageCircle s={22}/><h2 className="text-xl font-bold text-zinc-900">סגנון שיחת ה-AI</h2>
+        </div>
+        <div className="p-8">
+          <div className="grid md:grid-cols-3 gap-4">
+            {TONES.map(t => (
+              <label key={t.id} onClick={() => setSettings({...settings, aiTone:t.id})} className={cn('cursor-pointer border-2 rounded-2xl p-6 transition-all', settings.aiTone===t.id ? 'border-[#25D366] bg-[#25D366]/5' : 'border-zinc-200 hover:border-zinc-300')}>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-2xl">{t.emoji}</span>
+                  <div className={cn('w-5 h-5 rounded-full border-2 flex items-center justify-center', settings.aiTone===t.id ? 'border-[#25D366]' : 'border-zinc-300')}>
+                    {settings.aiTone===t.id && <div className="w-2.5 h-2.5 bg-[#25D366] rounded-full"></div>}
+                  </div>
+                </div>
+                <h3 className="font-bold text-zinc-900 mb-1">{t.title}</h3>
+                <p className="text-zinc-500 text-sm font-medium">{t.sub}</p>
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Links */}
+      <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm overflow-hidden">
+        <div className="px-8 py-6 border-b border-zinc-100 flex items-center gap-3">
+          <LinkIcon s={22}/><h2 className="text-xl font-bold text-zinc-900">לינקים לביקורות</h2>
+        </div>
+        <div className="p-8 space-y-6">
+          {[
+            { label:'לינק Google Business', key:'googleLink', ph:'https://g.page/r/...' },
+            { label:'לינק Tripadvisor', key:'tripadvisorLink', ph:'https://tripadvisor.com/...' },
+            { label:'לינק Wolt / Ten Bis', key:'woltLink', ph:'https://wolt.com/...' },
+          ].map(f => (
+            <div key={f.key}>
+              <label className="block text-sm font-bold text-zinc-700 mb-2">{f.label}</label>
+              <input type="url" value={settings[f.key]} onChange={e => setSettings({...settings,[f.key]:e.target.value})} placeholder={f.ph} dir="ltr" className="w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 font-medium text-sm outline-none focus:border-[#25D366] focus:ring-1 focus:ring-[#25D366] transition-all text-right" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════
+   INITIATE VIEW — יזום שיחה
+══════════════════════════════════ */
+function InitiateView() {
+  const [form, setForm] = useState({ name:'', phone:'', service:'', message:'', scheduleType:'now', scheduleDate:'', scheduleTime:'', serviceDate:'', serviceTime:'', serviceNote:'' });
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const TEMPLATES = [
+    { id:'followup', label:'מעקב אחרי שירות', text:'היי {שם}, זה {עסק}.\nרצינו לוודא שהכל בסדר אחרי הביקור שלנו. איך השירות היה? 😊' },
+    { id:'review', label:'בקשת ביקורת', text:'היי {שם}! תודה שבחרת ב{עסק}.\nאם היית מרוצה מהשירות, נשמח אם תכתוב לנו ביקורת קצרה — זה עוזר לנו מאוד 🙏' },
+    { id:'promo', label:'מבצע / עדכון', text:'היי {שם}, כאן {עסק}.\nרצינו לעדכן אותך על מבצע מיוחד ללקוחות קיימים — {תוכן}' },
+    { id:'custom', label:'הודעה חופשית', text:'' },
+  ];
+
+  const [selectedTemplate, setSelectedTemplate] = useState('followup');
+
+  const applyTemplate = (id) => {
+    setSelectedTemplate(id);
+    const t = TEMPLATES.find(t=>t.id===id);
+    if(t && t.text) setForm(f=>({...f, message:t.text}));
+  };
+
+  const handleSend = (e) => {
+    e.preventDefault();
+    if(!form.name || !form.phone) return;
+    setLoading(true);
+    setTimeout(()=>{ setLoading(false); setSent(true); }, 1000);
+  };
+
+  const reset = () => { setSent(false); setForm({name:'',phone:'',service:'',message:'',scheduleType:'now',scheduleDate:'',scheduleTime:'',serviceDate:'',serviceTime:'',serviceNote:''}); };
+
+  const inp = "w-full bg-zinc-50 border border-zinc-200 rounded-2xl px-4 py-3 text-sm font-medium outline-none focus:border-[#25D366] focus:ring-1 focus:ring-[#25D366] transition-all";
+
+  return (
+    <div className="flex-1 flex flex-col pt-8 space-y-6 max-w-3xl mx-auto w-full px-8 pb-16 fade-in">
+      <div>
+        <h1 className="text-3xl font-black text-zinc-900 tracking-tight">יזום שיחה</h1>
+        <p className="text-zinc-500 font-medium mt-1">שלח הודעה יזומה ללקוח ספציפי מהמספר שלך.</p>
+      </div>
+
+      {sent ? (
+        <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm p-16 text-center">
+          <div className="text-6xl mb-6">✅</div>
+          <h2 className="text-2xl font-black text-zinc-900 mb-3">
+            {form.scheduleType === 'now' ? 'ההודעה נשלחה!' : 'ההודעה תוזמנה בהצלחה!'}
+          </h2>
+          <p className="text-zinc-500 font-medium mb-8">
+            {form.scheduleType === 'now'
+              ? `ל${form.name} (${form.phone}) — ה-AI ימשיך את השיחה.`
+              : `ל${form.name} תשלח ב-${form.scheduleDate} בשעה ${form.scheduleTime}.`}
+          </p>
+          <button onClick={reset} className="bg-[#25D366] text-black px-8 py-3 rounded-2xl font-black hover:brightness-105 transition-all shadow-lg shadow-[#25D366]/20">
+            שלח הודעה נוספת
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleSend} className="space-y-6">
+          {/* פרטי לקוח */}
+          <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm overflow-hidden">
+            <div className="px-8 py-5 border-b border-zinc-100">
+              <h2 className="text-lg font-black text-zinc-900">פרטי לקוח</h2>
+            </div>
+            <div className="p-8 grid md:grid-cols-2 gap-5">
+              <div>
+                <label className="block text-sm font-bold text-zinc-700 mb-2">שם מלא *</label>
+                <input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="ישראל ישראלי" className={inp}/>
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-zinc-700 mb-2">מספר טלפון *</label>
+                <input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder="05X-XXXXXXX" dir="ltr" className={inp + " text-right"}/>
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-bold text-zinc-700 mb-2">סוג שירות (אופציונלי)</label>
+                <input value={form.service} onChange={e=>setForm({...form,service:e.target.value})} placeholder="לדוג׳: החלפת ברז, תספורת..." className={inp}/>
+              </div>
+            </div>
+          </div>
+
+          {/* מועד טיפול */}
+          <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm overflow-hidden">
+            <div className="px-8 py-5 border-b border-zinc-100">
+              <h2 className="text-lg font-black text-zinc-900">מועד טיפול בלקוח</h2>
+            </div>
+            <div className="p-8">
+              <div className="grid grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-sm font-bold text-zinc-700 mb-2">תאריך הטיפול</label>
+                  <input type="date" value={form.serviceDate} onChange={e=>setForm({...form,serviceDate:e.target.value})} className={inp} dir="ltr"/>
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-zinc-700 mb-2">שעת הטיפול</label>
+                  <input type="time" value={form.serviceTime} onChange={e=>setForm({...form,serviceTime:e.target.value})} className={inp} dir="ltr"/>
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-sm font-bold text-zinc-700 mb-2">הערות לטיפול (אופציונלי)</label>
+                  <input value={form.serviceNote} onChange={e=>setForm({...form,serviceNote:e.target.value})} placeholder="לדוג׳: טיפול בברז במטבח, קומה 3" className={inp}/>
+                </div>
+              </div>
+              {form.serviceDate && (
+                <div className="mt-4 bg-[#25D366]/10 border border-[#25D366]/20 rounded-2xl px-4 py-3 text-sm font-medium text-zinc-700 flex items-center gap-2">
+                  <span className="text-base">📅</span>
+                  <span>ההודעה תישלח אוטומטית לאחר סיום הטיפול ב-<strong>{form.serviceDate}{form.serviceTime ? ` בשעה ${form.serviceTime}` : ''}</strong></span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* תזמון */}
+          <div className="bg-white rounded-[32px] border border-zinc-200 shadow-sm overflow-hidden">
+            <div className="px-8 py-5 border-b border-zinc-100">
+              <h2 className="text-lg font-black text-zinc-900">מתי לשלוח?</h2>
+            </div>
+            <div className="p-8 space-y-5">
+              <div className="flex gap-3">
+                {[['now','שלח עכשיו'],['scheduled','תזמן שליחה']].map(([v,l])=>(
+                  <label key={v} onClick={()=>setForm({...form,scheduleType:v})}
+                    className={cn('flex-1 flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all',
+                      form.scheduleType===v ? 'border-[#25D366] bg-[#25D366]/5' : 'border-zinc-200 hover:border-zinc-300'
+                    )}>
+                    <div className={cn('w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0',
+                      form.scheduleType===v ? 'border-[#25D366]' : 'border-zinc-300'
+                    )}>
+                      {form.scheduleType===v && <div className="w-2.5 h-2.5 bg-[#25D366] rounded-full"/>}
+                    </div>
+                    <span className="font-bold text-sm text-zinc-900">{l}</span>
+                  </label>
+                ))}
+              </div>
+
+              {form.scheduleType === 'scheduled' && (
+                <div className="grid grid-cols-2 gap-4 pt-2">
+                  <div>
+                    <label className="block text-sm font-bold text-zinc-700 mb-2">תאריך</label>
+                    <input type="date" value={form.scheduleDate} onChange={e=>setForm({...form,scheduleDate:e.target.value})} min={new Date().toISOString().split('T')[0]} className={inp} dir="ltr"/>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-zinc-700 mb-2">שעה</label>
+                    <input type="time" value={form.scheduleTime} onChange={e=>setForm({...form,scheduleTime:e.target.value})} className={inp} dir="ltr"/>
+                  </div>
+                  <div className="col-span-2 bg-blue-50 border border-blue-100 rounded-2xl px-4 py-3 text-sm font-medium text-blue-700">
+                    💡 הודעות שנשלחות בין 10:00–18:00 מקבלות אחוזי מענה גבוהים יותר.
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+
+          <button type="submit" disabled={loading}
+            className="w-full h-14 bg-[#25D366] text-black rounded-2xl font-black text-lg hover:brightness-105 transition-all shadow-lg shadow-[#25D366]/20 flex items-center justify-center gap-3 disabled:opacity-75">
+            {loading ? (
+              <svg className="animate-spin" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+            ) : (
+              <>
+                {form.scheduleType==='now' ? '📤 שלח הודעה עכשיו' : '⏰ תזמן שליחה'}
+              </>
+            )}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════
+   APP ROOT
+══════════════════════════════════ */
+function App() {
+  const [tab, setTab] = useState('dashboard');
+  const [customerFilter, setCustomerFilter] = useState('all');
+
+  const NAV = [
+    { id:'dashboard', label:'דאשבורד', icon:<Home s={20}/> },
+    { id:'customers', label:'לקוחות', icon:<Users s={20}/> },
+    { id:'settings', label:'הגדרות', icon:<Settings2 s={20}/> },
+    { id:'initiate', label:'יזום שיחה', icon:<MessageCircle s={20}/> },
+  ];
+
+  return (
+    <div className="min-h-screen bg-zinc-50 flex font-sans" dir="rtl">
+      {/* Sidebar */}
+      <aside className="w-[240px] bg-white border-l border-zinc-200 flex flex-col fixed inset-y-0 right-0 z-20">
+        <div className="h-20 flex items-center px-8 border-b border-zinc-100 shrink-0">
+          <a href='/' className="flex items-center gap-2" style={{textDecoration:'none'}}>
+            <span className="font-black text-2xl tracking-tight text-zinc-900">ReviewAI</span>
+            <Star s={18} fill />
+          </a>
+        </div>
+        <div className="flex-1 py-8 px-4 flex flex-col gap-2">
+          {NAV.map(n => (
+            <button key={n.id} onClick={() => setTab(n.id)} className={cn('w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm transition-colors',
+              tab===n.id ? 'bg-zinc-900 text-white' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+            )}>
+              {n.icon}{n.label}
+            </button>
+          ))}
+        </div>
+        <div className="p-4 border-t border-zinc-100 mt-auto shrink-0">
+          <a href='/' className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-red-500 hover:bg-red-50 transition-colors">
+            <LogOut s={18}/>התנתקות
+          </a>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <main className="flex-1 mr-[240px] flex flex-col min-h-screen overflow-y-auto">
+        {tab === 'dashboard' && <DashboardView setTab={setTab} setFilter={setCustomerFilter} />}
+        {tab === 'customers' && <CustomersView filter={customerFilter} setFilter={setCustomerFilter} />}
+        {tab === 'settings' && <SettingsView />}
+        {tab === 'initiate' && <InitiateView />}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

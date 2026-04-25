@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ReviewAI — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{'brand':'#25D366'},fontFamily:{sans:['Heebo','sans-serif']}}}}</script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+*{box-sizing:border-box;}
+body{margin:0;font-family:'Heebo',sans-serif;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-thumb{background:#e4e4e7;border-radius:99px;}
+.fade-in{animation:fadeIn .25s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body class="bg-zinc-50 font-sans" dir="rtl">
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef } = React;
+
+const cn = (...c) => c.filter(Boolean).join(' ');
+
+/* ── Icons ── */
+const Ico = ({d,s=20,sw=2}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">{[].concat(d).map((p,i)=><path key={i} d={p}/>)}</svg>;
+const Home = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
+const Users = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+const DollarSign = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>;
+const Star = ({s=20,fill=false}) => <svg width={s} height={s} viewBox="0 0 24 24" fill={fill?'#25D366':'none'} stroke="#25D366" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
+const TrendUp = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>;
+const Settings = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>;
+const LogOut = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>;
+const Search = ({s=18}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>;
+const ChevronLeft = ({s=16}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>;
+const AlertTriangle = ({s=16}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>;
+const CheckCircle = ({s=16}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>;
+const Bell = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>;
+const MoreHorizontal = ({s=16}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>;
+const Activity = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>;
+const ShieldIcon = ({s=20}) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>;
+
+/* ── Data ── */
+const BUSINESSES = [
+  {id:1,name:'אינסטלציה דניאל ובניו',owner:'דניאל כהן',email:'daniel@plumb.co.il',phone:'054-1234567',plan:'Pro',status:'active',reviews:48,rating:4.9,joined:'01/01/2024',mrr:189,whatsapp:'connected'},
+  {id:2,name:'מספרת שירה',owner:'שירה לוי',email:'shira@hair.co.il',phone:'052-9876543',plan:'Starter',status:'active',reviews:22,rating:4.7,joined:'15/02/2024',mrr:99,whatsapp:'connected'},
+  {id:3,name:'חשמל אמיר',owner:'אמיר שמש',email:'amir@electric.co.il',phone:'050-1122334',plan:'Pro',status:'trial',reviews:5,rating:4.8,joined:'20/04/2024',mrr:0,whatsapp:'connected'},
+  {id:4,name:'גינון ירוק',owner:'יוסי גרין',email:'yosi@garden.co.il',phone:'053-5566778',plan:'Business',status:'active',reviews:134,rating:4.9,joined:'10/11/2023',mrr:379,whatsapp:'connected'},
+  {id:5,name:'צבע ושפכטל מיכאל',owner:'מיכאל רוזנברג',email:'michael@paint.co.il',phone:'054-9988776',plan:'Starter',status:'churned',reviews:18,rating:4.2,joined:'05/03/2024',mrr:0,whatsapp:'disconnected'},
+  {id:6,name:'קוסמטיקה נועה',owner:'נועה אבי',email:'noa@beauty.co.il',phone:'052-3344556',plan:'Pro',status:'active',reviews:61,rating:5.0,joined:'01/12/2023',mrr:189,whatsapp:'connected'},
+  {id:7,name:'הובלות משה',owner:'משה דדון',email:'moshe@move.co.il',phone:'050-7788990',plan:'Starter',status:'trial',reviews:2,rating:4.5,joined:'22/04/2024',mrr:0,whatsapp:'pending'},
+];
+
+const RECENT_ACTIVITY = [
+  {type:'review',text:'ביקורת חדשה פורסמה — אינסטלציה דניאל',time:'לפני 3 דקות'},
+  {type:'signup',text:'עסק חדש נרשם — הובלות משה',time:'לפני 18 דקות'},
+  {type:'alert',text:'חיבור וואטסאפ נותק — צבע ושפכטל מיכאל',time:'לפני 2 שעות'},
+  {type:'review',text:'48 ביקורות נשלחו היום',time:'לפני 3 שעות'},
+  {type:'signup',text:'עסק חדש נרשם — קוסמטיקה נועה',time:'לפני 5 שעות'},
+  {type:'alert',text:'לקוח לא מרוצה — גינון ירוק',time:'לפני 6 שעות'},
+];
+
+const STATUS_MAP = {
+  active:{label:'פעיל',cls:'bg-green-100 text-green-700'},
+  trial:{label:'ניסיון',cls:'bg-blue-100 text-blue-700'},
+  churned:{label:'עזב',cls:'bg-zinc-100 text-zinc-500'},
+};
+const WA_MAP = {
+  connected:{label:'מחובר',cls:'text-green-600'},
+  disconnected:{label:'מנותק',cls:'text-red-500'},
+  pending:{label:'ממתין',cls:'text-amber-500'},
+};
+const PLAN_MAP = {
+  Starter:{cls:'bg-zinc-100 text-zinc-600'},
+  Pro:{cls:'bg-purple-100 text-purple-700'},
+  Business:{cls:'bg-amber-100 text-amber-700'},
+};
+
+/* ══ OVERVIEW ══ */
+function Overview() {
+  const kpis = [
+    {icon:<Users s={22}/>,bg:'bg-blue-50',col:'text-blue-600',label:'עסקים רשומים',val:'7',sub:'↑2 החודש'},
+    {icon:<DollarSign s={22}/>,bg:'bg-green-50',col:'text-green-600',label:'MRR',val:'₪856',sub:'↑₪189 מחודש שעבר'},
+    {icon:<Star s={22} fill/>,bg:'bg-amber-50',col:'text-amber-600',label:'ביקורות שנוצרו',val:'290',sub:'48 השבוע'},
+    {icon:<Activity s={22}/>,bg:'bg-purple-50',col:'text-purple-600',label:'הודעות שנשלחו',val:'1,204',sub:'הכל זמן'},
+  ];
+
+  return (
+    <div className="p-8 max-w-[1200px] mx-auto w-full pt-12 fade-in">
+      <div className="mb-10">
+        <h1 className="text-3xl font-black text-zinc-900 tracking-tight">לוח בקרה ראשי</h1>
+        <p className="text-zinc-500 font-medium mt-1">סקירה כללית של כל הפעילות ב-ReviewAI</p>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        {kpis.map((k,i)=>(
+          <div key={i} className="bg-white p-6 rounded-[24px] border border-zinc-200 shadow-sm hover:shadow-md transition-shadow">
+            <div className={cn('w-11 h-11 rounded-2xl flex items-center justify-center mb-4',k.bg,k.col)}>{k.icon}</div>
+            <div className="text-3xl font-black text-zinc-900 mb-1">{k.val}</div>
+            <div className="text-sm font-bold text-zinc-600 mb-0.5">{k.label}</div>
+            <div className="text-xs font-medium text-zinc-400">{k.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid lg:grid-cols-[1fr_360px] gap-6">
+        {/* Businesses table */}
+        <div className="bg-white rounded-[28px] border border-zinc-200 shadow-sm overflow-hidden">
+          <div className="p-6 border-b border-zinc-100 flex items-center justify-between">
+            <h2 className="text-lg font-black text-zinc-900">עסקים פעילים</h2>
+            <span className="text-xs font-bold text-zinc-400 bg-zinc-100 px-3 py-1 rounded-full">{BUSINESSES.filter(b=>b.status==='active').length} פעילים</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right">
+              <thead className="bg-zinc-50 border-b border-zinc-100 text-zinc-400 text-xs font-bold uppercase tracking-wider">
+                <tr>
+                  <th className="py-3 px-5">עסק</th>
+                  <th className="py-3 px-5">תוכנית</th>
+                  <th className="py-3 px-5">ביקורות</th>
+                  <th className="py-3 px-5">סטטוס</th>
+                  <th className="py-3 px-5">MRR</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-50">
+                {BUSINESSES.slice(0,6).map(b=>(
+                  <tr key={b.id} className="hover:bg-zinc-50/50 transition-colors">
+                    <td className="py-3.5 px-5">
+                      <div className="font-bold text-zinc-900 text-sm">{b.name}</div>
+                      <div className="text-xs text-zinc-400 font-medium">{b.owner}</div>
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <span className={cn('text-xs font-bold px-2.5 py-1 rounded-full',PLAN_MAP[b.plan].cls)}>{b.plan}</span>
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <div className="text-sm font-bold text-zinc-900">{b.reviews}</div>
+                      <div className="text-xs text-zinc-400 font-medium">⭐ {b.rating}</div>
+                    </td>
+                    <td className="py-3.5 px-5">
+                      <span className={cn('text-xs font-bold px-2.5 py-1 rounded-full',STATUS_MAP[b.status].cls)}>{STATUS_MAP[b.status].label}</span>
+                    </td>
+                    <td className="py-3.5 px-5 font-bold text-sm text-zinc-900">{b.mrr?`₪${b.mrr}`:'—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Activity feed */}
+        <div className="bg-white rounded-[28px] border border-zinc-200 shadow-sm overflow-hidden">
+          <div className="p-6 border-b border-zinc-100">
+            <h2 className="text-lg font-black text-zinc-900">פעילות אחרונה</h2>
+          </div>
+          <div className="divide-y divide-zinc-50">
+            {RECENT_ACTIVITY.map((a,i)=>(
+              <div key={i} className="px-6 py-4 flex items-start gap-3">
+                <div className={cn('w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5',
+                  a.type==='review'?'bg-green-50 text-green-600':
+                  a.type==='signup'?'bg-blue-50 text-blue-600':
+                  'bg-red-50 text-red-500'
+                )}>
+                  {a.type==='review'?<Star s={14} fill/>:a.type==='signup'?<Users s={14}/>:<AlertTriangle s={14}/>}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-zinc-900 leading-snug">{a.text}</p>
+                  <p className="text-xs text-zinc-400 font-medium mt-0.5">{a.time}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══ BUSINESSES ══ */
+function BusinessesView() {
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [selected, setSelected] = useState(null);
+
+  const filtered = BUSINESSES.filter(b=>{
+    const matchF = filter==='all'||b.status===filter||b.plan===filter;
+    return matchF && (b.name.includes(search)||b.owner.includes(search)||b.email.includes(search));
+  });
+
+  return (
+    <div className="p-8 max-w-[1200px] mx-auto w-full pt-12 fade-in">
+      <div className="mb-8">
+        <h1 className="text-3xl font-black text-zinc-900 tracking-tight">ניהול עסקים</h1>
+        <p className="text-zinc-500 font-medium mt-1">כל העסקים הרשומים במערכת</p>
+      </div>
+
+      <div className="bg-white rounded-[28px] border border-zinc-200 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-zinc-100 flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex-1 flex items-center gap-3 bg-zinc-50 px-4 py-2.5 rounded-2xl border border-zinc-200">
+              <Search/><input type="text" placeholder="חיפוש לפי שם, בעלים או אימייל..." value={search} onChange={e=>setSearch(e.target.value)} className="bg-transparent border-none outline-none w-full text-sm font-medium text-zinc-900 placeholder:text-zinc-400"/>
+            </div>
+          </div>
+          <div className="flex gap-2 overflow-x-auto">
+            {[['all','הכל'],['active','פעיל'],['trial','ניסיון'],['churned','עזב'],['Pro','Pro'],['Starter','Starter'],['Business','Business']].map(([v,l])=>(
+              <button key={v} onClick={()=>setFilter(v)} className={cn('px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all',filter===v?'bg-zinc-900 text-white':'bg-zinc-100 text-zinc-600 hover:bg-zinc-200')}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-right">
+            <thead className="bg-zinc-50 border-b border-zinc-100 text-zinc-400 text-xs font-bold uppercase tracking-wider">
+              <tr>
+                <th className="py-3.5 px-5">עסק</th>
+                <th className="py-3.5 px-5">תוכנית</th>
+                <th className="py-3.5 px-5">וואטסאפ</th>
+                <th className="py-3.5 px-5">ביקורות</th>
+                <th className="py-3.5 px-5">סטטוס</th>
+                <th className="py-3.5 px-5">MRR</th>
+                <th className="py-3.5 px-5">הצטרף</th>
+                <th className="py-3.5 px-5"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-50">
+              {filtered.map(b=>(
+                <tr key={b.id} className="hover:bg-zinc-50/50 transition-colors cursor-pointer" onClick={()=>setSelected(b)}>
+                  <td className="py-4 px-5">
+                    <div className="font-bold text-zinc-900 text-sm">{b.name}</div>
+                    <div className="text-xs text-zinc-400 font-medium">{b.email}</div>
+                  </td>
+                  <td className="py-4 px-5"><span className={cn('text-xs font-bold px-2.5 py-1 rounded-full',PLAN_MAP[b.plan].cls)}>{b.plan}</span></td>
+                  <td className="py-4 px-5"><span className={cn('text-xs font-bold',WA_MAP[b.whatsapp].cls)}>{WA_MAP[b.whatsapp].label}</span></td>
+                  <td className="py-4 px-5">
+                    <span className="text-sm font-bold text-zinc-900">{b.reviews}</span>
+                    <span className="text-xs text-zinc-400 font-medium mr-1.5">⭐{b.rating}</span>
+                  </td>
+                  <td className="py-4 px-5"><span className={cn('text-xs font-bold px-2.5 py-1 rounded-full',STATUS_MAP[b.status].cls)}>{STATUS_MAP[b.status].label}</span></td>
+                  <td className="py-4 px-5 font-bold text-sm">{b.mrr?`₪${b.mrr}`:'—'}</td>
+                  <td className="py-4 px-5 text-xs text-zinc-400 font-medium">{b.joined}</td>
+                  <td className="py-4 px-5 text-right"><button className="text-zinc-300 hover:text-zinc-900 p-1 rounded-lg hover:bg-zinc-100 transition-colors"><MoreHorizontal/></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Side panel */}
+      {selected && (
+        <div className="fixed inset-0 z-50 flex" onClick={()=>setSelected(null)}>
+          <div className="flex-1 bg-zinc-900/30 backdrop-blur-sm"/>
+          <div className="w-full max-w-sm bg-white h-full shadow-2xl overflow-y-auto" onClick={e=>e.stopPropagation()}>
+            <div className="p-6 border-b border-zinc-100 flex items-center justify-between">
+              <h2 className="text-lg font-black text-zinc-900">{selected.name}</h2>
+              <button onClick={()=>setSelected(null)} className="text-zinc-400 hover:text-zinc-900 text-xl font-bold">×</button>
+            </div>
+            <div className="p-6 space-y-5">
+              {[['בעלים',selected.owner],['אימייל',selected.email],['טלפון',selected.phone],['תוכנית',selected.plan],['סטטוס',STATUS_MAP[selected.status].label],['MRR',selected.mrr?`₪${selected.mrr}`:'ניסיון חינם'],['ביקורות שנוצרו',selected.reviews],['דירוג ממוצע',`⭐ ${selected.rating}`],['וואטסאפ',WA_MAP[selected.whatsapp].label],['הצטרף ב',selected.joined]].map(([k,v])=>(
+                <div key={k} className="flex justify-between items-center py-2 border-b border-zinc-50">
+                  <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{k}</span>
+                  <span className="text-sm font-bold text-zinc-900">{v}</span>
+                </div>
+              ))}
+              <div className="flex flex-col gap-3 pt-4">
+                <button className="w-full py-3 bg-zinc-900 text-white rounded-2xl font-bold text-sm hover:bg-zinc-800 transition-colors">שלח הודעה לבעלים</button>
+                <button className="w-full py-3 bg-zinc-100 text-zinc-700 rounded-2xl font-bold text-sm hover:bg-zinc-200 transition-colors">שנה תוכנית</button>
+                <button className="w-full py-3 bg-red-50 text-red-600 rounded-2xl font-bold text-sm hover:bg-red-100 transition-colors">השהה חשבון</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ══ REVENUE ══ */
+function RevenueView() {
+  const plans = [
+    {plan:'Business',count:1,mrr:379,arr:4548},
+    {plan:'Pro',count:3,mrr:567,arr:6804},
+    {plan:'Starter',count:2,mrr:198,arr:2376},
+    {plan:'ניסיון',count:2,mrr:0,arr:0},
+  ];
+
+  return (
+    <div className="p-8 max-w-[1000px] mx-auto w-full pt-12 fade-in">
+      <div className="mb-8">
+        <h1 className="text-3xl font-black text-zinc-900 tracking-tight">הכנסות</h1>
+        <p className="text-zinc-500 font-medium mt-1">סיכום הכנסות לפי תוכנית</p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4 mb-8">
+        {[{label:'MRR',val:'₪856',sub:'הכנסה חודשית'},{label:'ARR',val:'₪10,272',sub:'שנתי צפוי'},{label:'ARPU',val:'₪171',sub:'ממוצע לעסק פעיל'}].map((k,i)=>(
+          <div key={i} className="bg-white p-6 rounded-[24px] border border-zinc-200 shadow-sm text-center">
+            <div className="text-3xl font-black text-zinc-900 mb-2">{k.val}</div>
+            <div className="text-sm font-bold text-zinc-600">{k.label}</div>
+            <div className="text-xs text-zinc-400 font-medium mt-1">{k.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-[28px] border border-zinc-200 shadow-sm overflow-hidden mb-6">
+        <div className="p-6 border-b border-zinc-100"><h2 className="text-lg font-black text-zinc-900">פירוט לפי תוכנית</h2></div>
+        <table className="w-full text-right">
+          <thead className="bg-zinc-50 border-b border-zinc-100 text-zinc-400 text-xs font-bold uppercase tracking-wider">
+            <tr>
+              <th className="py-3.5 px-6">תוכנית</th>
+              <th className="py-3.5 px-6">עסקים</th>
+              <th className="py-3.5 px-6">MRR</th>
+              <th className="py-3.5 px-6">ARR</th>
+              <th className="py-3.5 px-6">% מסך הכנסות</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-50">
+            {plans.map(p=>(
+              <tr key={p.plan} className="hover:bg-zinc-50/50">
+                <td className="py-4 px-6"><span className={cn('text-sm font-bold px-3 py-1.5 rounded-full',p.plan==='Business'?'bg-amber-100 text-amber-700':p.plan==='Pro'?'bg-purple-100 text-purple-700':p.plan==='Starter'?'bg-zinc-100 text-zinc-600':'bg-blue-50 text-blue-500')}>{p.plan}</span></td>
+                <td className="py-4 px-6 font-bold text-zinc-900">{p.count}</td>
+                <td className="py-4 px-6 font-bold text-zinc-900">{p.mrr?`₪${p.mrr}`:'—'}</td>
+                <td className="py-4 px-6 font-bold text-zinc-900">{p.arr?`₪${p.arr.toLocaleString()}`:'—'}</td>
+                <td className="py-4 px-6">
+                  {p.mrr>0 && (
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-2 bg-zinc-100 rounded-full overflow-hidden">
+                        <div className="h-full bg-brand rounded-full" style={{width:`${Math.round(p.mrr/856*100)}%`}}/>
+                      </div>
+                      <span className="text-sm font-bold text-zinc-900 w-10">{Math.round(p.mrr/856*100)}%</span>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ══ SYSTEM ══ */
+function SystemView() {
+  const checks = [
+    {label:'WhatsApp API',status:'ok',detail:'ממוצע תגובה 0.8s'},
+    {label:'OpenAI GPT-4',status:'ok',detail:'זמין — 99.9% uptime'},
+    {label:'Google Reviews API',status:'ok',detail:'מחובר'},
+    {label:'שרת מיילים',status:'ok',detail:'Sendgrid — 0 שגיאות'},
+    {label:'מסד נתונים',status:'ok',detail:'Postgres — latency 12ms'},
+    {label:'הודעות שנכשלו',status:'warn',detail:'3 הודעות לא נשלחו היום'},
+  ];
+
+  return (
+    <div className="p-8 max-w-[800px] mx-auto w-full pt-12 fade-in">
+      <div className="mb-8">
+        <h1 className="text-3xl font-black text-zinc-900 tracking-tight">בריאות המערכת</h1>
+        <p className="text-zinc-500 font-medium mt-1">מצב שירותים בזמן אמת</p>
+      </div>
+      <div className="bg-white rounded-[28px] border border-zinc-200 shadow-sm overflow-hidden mb-6">
+        <div className="p-5 border-b border-zinc-100 flex items-center gap-3">
+          <div className="w-2.5 h-2.5 rounded-full bg-green-500"/>
+          <span className="font-bold text-zinc-900 text-sm">כל המערכות תקינות</span>
+          <span className="text-xs text-zinc-400 font-medium mr-auto">עודכן: עכשיו</span>
+        </div>
+        <div className="divide-y divide-zinc-50">
+          {checks.map((c,i)=>(
+            <div key={i} className="px-6 py-4 flex items-center gap-4">
+              <div className={cn('w-8 h-8 rounded-xl flex items-center justify-center shrink-0',c.status==='ok'?'bg-green-50 text-green-600':'bg-amber-50 text-amber-600')}>
+                {c.status==='ok'?<CheckCircle/>:<AlertTriangle/>}
+              </div>
+              <div className="flex-1">
+                <div className="font-bold text-zinc-900 text-sm">{c.label}</div>
+                <div className="text-xs text-zinc-400 font-medium">{c.detail}</div>
+              </div>
+              <span className={cn('text-xs font-bold px-2.5 py-1 rounded-full',c.status==='ok'?'bg-green-100 text-green-700':'bg-amber-100 text-amber-700')}>{c.status==='ok'?'תקין':'אזהרה'}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        {[{label:'הודעות היום',val:'148',icon:<Bell s={18}/>},{label:'API Calls',val:'2,840',icon:<Activity s={18}/>}].map((s,i)=>(
+          <div key={i} className="bg-white p-5 rounded-[24px] border border-zinc-200 shadow-sm flex items-center gap-4">
+            <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center text-zinc-500">{s.icon}</div>
+            <div><div className="text-2xl font-black text-zinc-900">{s.val}</div><div className="text-xs font-bold text-zinc-400">{s.label}</div></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ══ APP ══ */
+function App() {
+  const [tab, setTab] = useState('overview');
+
+  const NAV = [
+    {id:'overview',label:'סקירה כללית',icon:<Home s={18}/>},
+    {id:'businesses',label:'עסקים',icon:<Users s={18}/>},
+    {id:'revenue',label:'הכנסות',icon:<DollarSign s={18}/>},
+    {id:'system',label:'בריאות מערכת',icon:<ShieldIcon s={18}/>},
+  ];
+
+  return (
+    <div className="min-h-screen bg-zinc-50 flex font-sans" dir="rtl">
+      {/* Sidebar */}
+      <aside className="w-[220px] bg-white border-l border-zinc-200 flex flex-col fixed inset-y-0 right-0 z-20">
+        <div className="h-18 flex items-center px-6 py-5 border-b border-zinc-100 shrink-0">
+          <a href="Landing Page.html" className="flex items-center gap-2 no-underline">
+            <span className="font-black text-xl tracking-tight text-zinc-900">ReviewAI</span>
+            <Star s={16} fill/>
+          </a>
+          <span className="mr-2 text-[10px] font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">ADMIN</span>
+        </div>
+        <div className="flex-1 py-6 px-3 flex flex-col gap-1">
+          {NAV.map(n=>(
+            <button key={n.id} onClick={()=>setTab(n.id)} className={cn('w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl font-bold text-sm transition-colors text-right',
+              tab===n.id?'bg-zinc-900 text-white':'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900'
+            )}>
+              {n.icon}{n.label}
+            </button>
+          ))}
+        </div>
+        <div className="p-3 border-t border-zinc-100 space-y-1">
+          <a href="Dashboard.html" className="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl font-bold text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition-colors no-underline">
+            <Users s={16}/>דאשבורד לקוח
+          </a>
+          <a href="Login.html" className="w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl font-bold text-sm text-red-500 hover:bg-red-50 transition-colors no-underline">
+            <LogOut s={16}/>התנתקות
+          </a>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <main className="flex-1 mr-[220px] min-h-screen overflow-y-auto">
+        <div className="sticky top-0 bg-white/80 backdrop-blur-md border-b border-zinc-100 px-8 h-14 flex items-center justify-between z-10">
+          <span className="text-sm font-bold text-zinc-400">{NAV.find(n=>n.id===tab)?.label}</span>
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-red-100 flex items-center justify-center text-red-600 text-xs font-black">A</div>
+            <span className="text-sm font-bold text-zinc-900">Admin</span>
+          </div>
+        </div>
+        {tab==='overview' && <Overview/>}
+        {tab==='businesses' && <BusinessesView/>}
+        {tab==='revenue' && <RevenueView/>}
+        {tab==='system' && <SystemView/>}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

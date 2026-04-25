@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ReviewAI — כניסה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Heebo',sans-serif;background:#f4f4f5;min-height:100vh;display:flex;align-items:center;justify-content:center;}
+.dots{position:fixed;inset:0;background-image:radial-gradient(circle,#d4d4d8 1px,transparent 1px);background-size:24px 24px;opacity:.4;pointer-events:none;}
+input{font-family:'Heebo',sans-serif!important;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.fade-up{animation:fadeUp .3s ease both;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite}
+.inp{width:100%;background:#fafafa;border:1.5px solid #e4e4e7;border-radius:14px;padding:12px 16px;font-size:15px;font-family:'Heebo',sans-serif;font-weight:500;outline:none;transition:border-color .15s;text-align:right;}
+.inp:focus{border-color:#25D366;}
+.inp-wrap{position:relative;}
+.eye-btn{position:absolute;left:14px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#a1a1aa;display:flex;align-items:center;padding:4px;}
+.lbl{display:block;font-size:13px;font-weight:700;color:#3f3f46;margin-bottom:7px;}
+.card{background:#fff;border-radius:24px;border:1px solid #e4e4e7;box-shadow:0 4px 32px rgba(0,0,0,.07);padding:36px;}
+.btn-g{height:52px;background:#25D366;color:#000;border:none;border-radius:14px;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 20px rgba(37,211,102,.25);transition:filter .15s;font-family:'Heebo',sans-serif;width:100%;}
+.btn-g:hover{filter:brightness(1.05);}
+.btn-g:disabled{opacity:.75;}
+.link-btn{background:none;border:none;cursor:pointer;font-size:13px;font-weight:800;color:#25D366;padding:0;font-family:'Heebo',sans-serif;}
+.err{background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;color:#dc2626;}
+.ok{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:10px 14px;font-size:13px;font-weight:600;color:#16a34a;}
+.divider{display:flex;align-items:center;gap:12px;margin:20px 0;}
+.divider span{font-size:12px;color:#a1a1aa;font-weight:600;white-space:nowrap;}
+.divider:before,.divider:after{content:'';flex:1;height:1px;background:#e4e4e7;}
+a{color:#71717a;font-weight:700;text-decoration:none;}
+a:hover{color:#09090B;}
+</style>
+</head>
+<body>
+<div class="dots"></div>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const StarIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="#25D366" stroke="#25D366" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+  </svg>
+);
+const EyeOn = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>;
+const EyeOff = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>;
+const MailIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>;
+
+const Logo = () => (
+  <a href='/' style={{display:'inline-flex',alignItems:'center',gap:6,textDecoration:'none',marginBottom:28}}>
+    <span style={{fontWeight:900,fontSize:22,letterSpacing:'-.02em',color:'#09090B'}}>ReviewAI</span>
+    <StarIcon/>
+  </a>
+);
+
+const PasswordInput = ({ value, onChange, placeholder='לפחות 8 תווים' }) => {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="inp-wrap">
+      <input type={show?'text':'password'} value={value} onChange={onChange} placeholder={placeholder} dir="ltr" className="inp" style={{paddingLeft:44}} />
+      <button type="button" className="eye-btn" onClick={()=>setShow(!show)}>{show?<EyeOn/>:<EyeOff/>}</button>
+    </div>
+  );
+};
+
+/* ── LOGIN ── */
+function LoginView({ onSwitch, onForgot }) {
+  const [email, setEmail] = useState(() => localStorage.getItem('rai_email')||'');
+  const [pass, setPass] = useState('');
+  const [remember, setRemember] = useState(!!localStorage.getItem('rai_email'));
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if(!email||!pass){setErr('אנא מלא את כל השדות');return;}
+    setErr('');setLoading(true);
+    if(remember) localStorage.setItem('rai_email', email);
+    else localStorage.removeItem('rai_email');
+    setTimeout(()=>{ window.location.href='/dashboard.html'; },900);
+  };
+
+  return (
+    <div className="fade-up" style={{width:'100%',maxWidth:420}}>
+      <div style={{textAlign:'center',marginBottom:36}}>
+        <Logo/>
+        <h1 style={{fontWeight:900,fontSize:28,color:'#09090B',letterSpacing:'-.02em',marginBottom:8}}>ברוכים השבים</h1>
+        <p style={{fontSize:15,color:'#71717a',fontWeight:500}}>היכנסו לחשבון שלכם</p>
+      </div>
+      <div className="card">
+        <form onSubmit={handleSubmit} style={{display:'flex',flexDirection:'column',gap:18}}>
+          <div>
+            <label className="lbl">אימייל</label>
+            <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" dir="ltr" className="inp"/>
+          </div>
+          <div>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:7}}>
+              <label className="lbl" style={{margin:0}}>סיסמא</label>
+              <button type="button" className="link-btn" onClick={onForgot}>שכחתי סיסמא</button>
+            </div>
+            <PasswordInput value={pass} onChange={e=>setPass(e.target.value)}/>
+          </div>
+
+          {/* Remember me */}
+          <label style={{display:'flex',alignItems:'center',gap:10,cursor:'pointer',userSelect:'none'}}>
+            <div onClick={()=>setRemember(!remember)} style={{width:20,height:20,borderRadius:6,border:`2px solid ${remember?'#25D366':'#d4d4d8'}`,background:remember?'#25D366':'#fff',display:'flex',alignItems:'center',justifyContent:'center',transition:'all .15s',flexShrink:0}}>
+              {remember && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
+            </div>
+            <span style={{fontSize:14,fontWeight:600,color:'#52525b'}}>זכור אותי</span>
+          </label>
+
+          {err && <div className="err">{err}</div>}
+          <button type="submit" disabled={loading} className="btn-g" style={{marginTop:4}}>
+            {loading ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> : 'כניסה לחשבון'}
+          </button>
+        </form>
+        <div style={{marginTop:24,paddingTop:24,borderTop:'1px solid #f4f4f5',textAlign:'center'}}>
+          <span style={{fontSize:13,color:'#71717a',fontWeight:500}}>אין לך חשבון? </span>
+          <button className="link-btn" onClick={onSwitch}>הרשמה חינם</button>
+        </div>
+      </div>
+      <p style={{textAlign:'center',marginTop:20,fontSize:12,color:'#a1a1aa',fontWeight:500}}>
+        <a href="#">תנאי שימוש</a> · <a href="#">פרטיות</a>
+      </p>
+    </div>
+  );
+}
+
+/* ── REGISTER ── */
+function RegisterView({ onSwitch }) {
+  const [fields, setFields] = useState({name:'',email:'',phone:'',pass:''});
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState('');
+  const set = k => e => setFields({...fields,[k]:e.target.value});
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if(!fields.name||!fields.email||!fields.pass){setErr('אנא מלא את כל השדות הדרושים');return;}
+    if(fields.pass.length<8){setErr('הסיסמא חייבת להכיל לפחות 8 תווים');return;}
+    setErr('');setLoading(true);
+    setTimeout(()=>{ window.location.href='/dashboard.html'; },900);
+  };
+
+  return (
+    <div className="fade-up" style={{width:'100%',maxWidth:460}}>
+      <div style={{textAlign:'center',marginBottom:36}}>
+        <Logo/>
+        <h1 style={{fontWeight:900,fontSize:28,color:'#09090B',letterSpacing:'-.02em',marginBottom:8}}>פתיחת חשבון חינם</h1>
+        <p style={{fontSize:15,color:'#71717a',fontWeight:500}}>14 יום ניסיון · ללא כרטיס אשראי</p>
+      </div>
+      <div className="card">
+        <form onSubmit={handleSubmit} style={{display:'flex',flexDirection:'column',gap:16}}>
+          {[
+            {k:'name',label:'שם מלא',ph:'ישראל ישראלי',type:'text',ltr:false,req:true},
+            {k:'email',label:'אימייל',ph:'you@example.com',type:'email',ltr:true,req:true},
+            {k:'phone',label:'טלפון (אופציונלי)',ph:'05X-XXXXXXX',type:'tel',ltr:true,req:false},
+          ].map(f=>(
+            <div key={f.k}>
+              <label className="lbl">{f.label}</label>
+              <input type={f.type} value={fields[f.k]} onChange={set(f.k)} placeholder={f.ph} dir={f.ltr?'ltr':'rtl'} required={f.req} className="inp"/>
+            </div>
+          ))}
+          <div>
+            <label className="lbl">סיסמא</label>
+            <PasswordInput value={fields.pass} onChange={set('pass')}/>
+          </div>
+          {err && <div className="err">{err}</div>}
+          <button type="submit" disabled={loading} className="btn-g" style={{marginTop:4}}>
+            {loading ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> : 'יצירת חשבון חינם'}
+          </button>
+        </form>
+        <div style={{marginTop:24,paddingTop:24,borderTop:'1px solid #f4f4f5',textAlign:'center'}}>
+          <span style={{fontSize:13,color:'#71717a',fontWeight:500}}>כבר יש לך חשבון? </span>
+          <button className="link-btn" onClick={onSwitch}>כניסה</button>
+        </div>
+      </div>
+      <div style={{display:'flex',justifyContent:'center',gap:24,marginTop:20}}>
+        {['14 יום חינם','ביטול בכל עת','ללא כרטיס אשראי'].map(t=>(
+          <span key={t} style={{fontSize:12,color:'#a1a1aa',fontWeight:600,display:'flex',alignItems:'center',gap:4}}>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#25D366" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>{t}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── FORGOT PASSWORD ── */
+function ForgotView({ onBack }) {
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [err, setErr] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if(!email){setErr('אנא הכנס כתובת אימייל');return;}
+    setErr('');setLoading(true);
+    setTimeout(()=>{setLoading(false);setSent(true);},1000);
+  };
+
+  return (
+    <div className="fade-up" style={{width:'100%',maxWidth:420}}>
+      <div style={{textAlign:'center',marginBottom:36}}>
+        <Logo/>
+        <div style={{width:56,height:56,borderRadius:16,background:'rgba(37,211,102,.1)',border:'1px solid rgba(37,211,102,.2)',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 20px',fontSize:26}}>🔑</div>
+        <h1 style={{fontWeight:900,fontSize:26,color:'#09090B',letterSpacing:'-.02em',marginBottom:8}}>שכחתי סיסמא</h1>
+        <p style={{fontSize:14,color:'#71717a',fontWeight:500,maxWidth:300,margin:'0 auto'}}>נשלח לך קישור לאיפוס הסיסמא לאימייל שלך</p>
+      </div>
+      <div className="card">
+        {sent ? (
+          <div style={{textAlign:'center',padding:'8px 0'}}>
+            <div style={{fontSize:48,marginBottom:16}}>📬</div>
+            <div className="ok" style={{marginBottom:20}}>הקישור נשלח! בדוק את תיבת המייל שלך.</div>
+            <p style={{fontSize:13,color:'#71717a',fontWeight:500,marginBottom:20}}>לא קיבלת? בדוק בספאם או נסה שוב.</p>
+            <button className="btn-g" onClick={()=>setSent(false)} style={{marginBottom:12}}>שלח שוב</button>
+            <button className="link-btn" onClick={onBack} style={{display:'block',margin:'0 auto',fontSize:14}}>← חזרה לכניסה</button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} style={{display:'flex',flexDirection:'column',gap:18}}>
+            <div>
+              <label className="lbl">אימייל</label>
+              <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" dir="ltr" className="inp" autoFocus/>
+            </div>
+            {err && <div className="err">{err}</div>}
+            <button type="submit" disabled={loading} className="btn-g">
+              {loading ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> : 'שלח קישור לאיפוס'}
+            </button>
+            <button type="button" className="link-btn" onClick={onBack} style={{fontSize:14,marginTop:4}}>← חזרה לכניסה</button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── APP ── */
+function App() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const [view, setView] = useState(urlParams.get('signup')==='1' ? 'register' : 'login');
+  const goToDashboard = () => { window.location.href='/dashboard.html'; };
+  return (
+    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px 16px'}}>
+      {view==='login' && <LoginView onSwitch={()=>setView('register')} onForgot={()=>setView('forgot')} setView={setView}/>}
+      {view==='register' && <RegisterView onSwitch={()=>setView('login')}/>}
+      {view==='forgot' && <ForgotView onBack={()=>setView('login')}/>}
+      {view==='face' && <FaceIdView onBack={()=>setView('login')} onSuccess={goToDashboard}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

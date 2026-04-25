@@ -1,0 +1,48 @@
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Heebo", ui-sans-serif, system-ui, sans-serif;
+  --color-brand-primary: #25D366;
+  --color-brand-dark: #FFFFFF;
+  --color-brand-border: #E4E4E7;
+}
+
+@layer base {
+  html {
+    @apply antialiased box-border;
+    background-color: var(--color-brand-dark);
+    color: #09090B;
+  }
+
+  body {
+    @apply font-sans;
+  }
+
+  button, 
+  [role="button"],
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"] {
+    cursor: pointer;
+  }
+}
+
+.dotted-bg {
+  background-image: radial-gradient(#000000 0.5px, transparent 0.5px);
+  background-size: 24px 24px;
+}
+
+.rtl {
+  direction: rtl;
+}
+
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+  100% { transform: translateY(0px); }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
